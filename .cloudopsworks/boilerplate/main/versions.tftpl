@@ -18,3 +18,6 @@
 {{- if eq .provider "hoop" }}
 {{ template "hoop_versions" . }}
 {{- end }}
+{{- if eq .provider "digitalocean" }}
+{{ template "digitalocean_versions" . }}
+{{- end -}}

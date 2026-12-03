@@ -20,6 +20,7 @@ variables:
       - "mongodb"
       - "github"
       - "hoop"
+      - "digitalocean"
 
 dependencies:
   - name: aws
@@ -38,6 +39,10 @@ dependencies:
     template-url: ../mongodb
     output-folder: .
     skip: "{{ ne .provider \"mongodb\" }}"
+  - name: digitalocean
+    template-url: ../digitalocean
+    output-folder: .
+    skip: "{{ ne .provider \"digitalocean\" }}"
   - name: dot_provider
     template-url: ../dot_provider
     output-folder: ./.cloudopsworks

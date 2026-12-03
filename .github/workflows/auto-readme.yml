@@ -53,8 +53,8 @@ jobs:
         with:
           labels: automated pr
           token: ${{ secrets.BOT_TOKEN }}
-          commit-message: Update README.md
-          title: Automatic Update of README.md
+          commit-message: 'docs: regenerate README and generated docs'
+          title: 'docs: regenerate README and generated docs'
           body: |-
             This is an auto-generated PR which updates the `README.md` from the `README.yaml`
             using the [`cloudopsworks/tronador-cli`](https://github.com/cloudopsworks/tronador-cli).
@@ -67,7 +67,7 @@ jobs:
           git config --global user.name "$GITACTOR"
           git config --global user.email "${GITEMAIL}@users.noreply.github.com"
           git add README.md docs/
-          git commit -m "Updated README.md" || echo "No changes to commit"
+          git commit -m "docs: regenerate README and generated docs" || echo "No changes to commit"
           git push origin HEAD:$GITHEADREF || echo "No changes to push"
         env:
           GITACTOR: ${{ github.actor }}
