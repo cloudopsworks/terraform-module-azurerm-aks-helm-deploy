@@ -1,1 +1,54 @@
-## Module configuration
+## Stable Terraform release identifier.
+#
+# release_name: "example-release" # (Required)
+#
+# settings: # (Required)
+#   cluster_name: "example-cluster"
+#   namespace: "apps"
+#   create_namespace: false # (Optional)
+#   chart: "application"
+#   chart_repository: "https://charts.example.com" # (Optional); omit for local charts.
+#   chart_version: "1.2.3" # (Optional); pin a version for remote charts.
+#   values_files: [] # (Optional)
+#   values_overrides: {} # (Optional)
+#   image_repository_key: "image.repository" # (Optional)
+#   image_digest_key: "image.digest" # (Optional)
+#   image_tag_key: null # (Optional), explicitly opt into an existing chart's version key without a supplied image.
+#   values: [] # (Optional) Inline Helm YAML documents. Default: [].
+#   wait_timeout: 300 # (Optional) Helm wait timeout in seconds. Default: 300.
+#   namespace_labels: {} # (Optional) Labels for an app-owned namespace. Default: {}.
+#   namespace_annotations: {} # (Optional) Annotations for an app-owned namespace. Default: {}.
+#   values_root: null # (Optional) Absolute staging directory for ConfigMap and Secret files. Default: null.
+#   config_map: # (Optional) Mount staged UTF-8 files via a workload ConfigMap. Default: disabled.
+#     enabled: false # (Optional) Enable ConfigMap injection. Default: false.
+#     files_path: config # (Optional) Relative subdirectory under values_root. Default: root.
+#     mount_point: /etc/example/config # (Required when enabled) Absolute container mount path.
+#   secret_files: # (Optional) Mount an existing Secret, ESO templates, or raw files. Default: disabled.
+#     enabled: false # (Optional) Enable Secret file injection. Default: false.
+#     files_path: secret-files # (Optional) Relative directory for files/templates; do not use with an existing Secret. Default: root.
+#     mount_point: /etc/example/secrets # (Required when enabled) Absolute container mount path.
+#     existing_secret_name: null # (Optional) Existing same-namespace Kubernetes Secret. Default: null.
+#   secrets: # (Optional) Reference Kubernetes/ESO secrets without inline credentials. Default: {}.
+#     existing_secret_name: null # (Optional) Existing Secret for envFrom; mutually exclusive with ESO env injection. Default: null.
+#     secrets_path_filter: [] # (Optional) Literal key prefixes for ESO find. Default: [].
+#     external_secrets: # (Optional) Resolve remote references using the installed External Secrets Operator. Default: disabled.
+#       enabled: false # (Optional) Enable ESO integration. Default: false.
+#       inject_env: true # (Optional) Inject the synced Secret as environment variables. Default: true.
+#       store_name: null # (Required for existing stores) Name of the installed ESO store.
+#       store_kind: SecretStore # (Optional) SecretStore or ClusterSecretStore. Default: SecretStore.
+#       refresh_interval: 1h # (Optional) Refresh interval when on_change is false. Default: 1h.
+#       on_change: false # (Optional) Refresh on metadata/spec changes only. Default: false.
+#       data: [{ secret_key: password, remote_key: app-password, property: null }] # (Optional) Explicit remote key references. Default: [].
+#       find: [{ name_regexp: "^app-", tags: {} }] # (Optional) Store-dependent key/tag queries. Default: [].
+#       azure_key_vault: # (Optional) Create a release-scoped SecretStore instead of using store_name. Default: null.
+#         vault_url: https://example.vault.azure.net # (Required) HTTPS URL of an existing Key Vault.
+#         service_account_name: app-kv # (Required) Existing Workload Identity service account in the release namespace.
+#
+# artifact:
+#   image: null # (Optional) Supply a digest reference to override the chart image.
+#   version: null # Only used when image_tag_key is explicitly configured and image not provided.
+#   destroy: false # (Optional) Set only for artifact-free planning in destroy mode.
+
+## Pass optional Terraform secret-file substitutions in TF_VAR_secret_file_variables using a protected environment variable.
+# Do not add substitutions or their values to this checked-in inputs file.
+#
