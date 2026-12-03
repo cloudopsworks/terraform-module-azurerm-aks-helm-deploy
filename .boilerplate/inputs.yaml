@@ -34,14 +34,16 @@
 #     external_secrets: # (Optional) Resolve remote references using the installed External Secrets Operator. Default: disabled.
 #       enabled: false # (Optional) Enable ESO integration. Default: false.
 #       inject_env: true # (Optional) Inject the synced Secret as environment variables. Default: true.
-#       store_name: null # (Required for existing stores) Name of the installed ESO store.
+#       create_store: true # (Optional) Create a namespaced SecretStore. Defaults to true if azure_key_vault is supplied, false otherwise.
+#       store_name: null # (Required for existing stores) Name; when creating, omit for <release_name>-external-secret-store.
 #       store_kind: SecretStore # (Optional) SecretStore or ClusterSecretStore. Default: SecretStore.
 #       refresh_interval: 1h # (Optional) Refresh interval when on_change is false. Default: 1h.
 #       on_change: false # (Optional) Refresh on metadata/spec changes only. Default: false.
 #       data: [{ secret_key: password, remote_key: app-password, property: null }] # (Optional) Explicit remote key references. Default: [].
 #       find: [{ name_regexp: "^app-", tags: {} }] # (Optional) Store-dependent key/tag queries. Default: [].
-#       azure_key_vault: # (Optional) Create a release-scoped SecretStore instead of using store_name. Default: null.
-#         vault_url: https://example.vault.azure.net # (Required) HTTPS URL of an existing Key Vault.
+#       azure_key_vault: # (Required when creating a store) Reference an existing vault and identity, never secret values. Default: null.
+#         vault_name: example-vault # (Preferred) Existing public-cloud Key Vault name. Choose either vault_name or vault_url.
+#         # vault_url: https://example.vault.azure.net # (Optional) Existing public-cloud vault endpoint instead of vault_name.
 #         service_account_name: app-kv # (Required) Existing Workload Identity service account in the release namespace.
 #
 # artifact:

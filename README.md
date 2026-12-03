@@ -65,6 +65,8 @@ For a standalone unit, scaffold the repository root with an approved immutable c
 terragrunt scaffold 'github.com/cloudopsworks/terraform-module-azurerm-aks-helm-deploy?ref=<approved-ref>'
 ```
 
+To sync a workload Secret from Azure Key Vault, use [the namespaced ESO Workload Identity example](docs/deployment.md#azure-key-vault-with-workload-identity) with an existing vault and service account by name, or reference an existing ESO store. No Key Vault secret values are read by Terraform.
+
 See [deployment details](docs/deployment.md) for prerequisites and ownership, and [example module inputs](.boilerplate/inputs.yaml) for a standalone Terragrunt unit.
 
 ## Quick Start

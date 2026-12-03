@@ -69,11 +69,43 @@ owned by this state (`create_namespace: true`). Existing shared namespaces are
 not modified. Neither staged files nor a built image are needed to plan a
 destroy. Set `artifact.destroy` only with a Terraform/OpenTofu destroy plan.
 
-AKS may use an existing ESO `SecretStore` or `ClusterSecretStore`. To use Azure
-Key Vault without reading credential bytes into Terraform, supply
-`azure_key_vault.vault_url` and `azure_key_vault.service_account_name` under
-`external_secrets` to create a release-scoped `SecretStore`. The vault, ESO
-installation, Kubernetes service account, Azure federated identity and vault
-grants must already exist; they are not application resources. Prefix/tag
-queries need the appropriate Key Vault list access. See the
+### Azure Key Vault with Workload Identity
+
+In the Blueprint Kubernetes environment file, set the Key Vault and service
+account by **name** under the Azure provider:
+
+```yaml
+azure:
+  external_secrets:
+    enabled: true
+    create_store: true
+    azure_key_vault:
+      vault_name: orders-dev-kv
+      service_account_name: orders-vault
+    data:
+      - secret_key: APP_PASSWORD
+        remote_key: orders-password
+```
+
+For direct module callers, the same options live under
+`settings.secrets.external_secrets`. An existing public Azure Key Vault name
+derives its normal HTTPS endpoint, including for vaults reachable through
+Private Link. To keep an existing endpoint-based configuration, supply
+`vault_url` instead of `vault_name`; the two are mutually exclusive. Omitting
+`create_store` still creates a store when `azure_key_vault` is provided.
+When creating, omit `store_name` to use the existing release-scoped name
+`<release_name>-external-secret-store`. To reuse a platform store by name,
+set `create_store: false`, provide `store_name` and the appropriate
+`store_kind` (`SecretStore` or `ClusterSecretStore`), and omit `azure_key_vault`.
+
+Before planning, the platform must provision the vault, ESO v1 CRDs, the named
+service account in the release namespace, and Azure federated credentials
+bound to that service account and the AKS OIDC issuer. The service account
+must identify the intended Azure client and tenant. Grant only the necessary
+Key Vault data-plane access; prefix/tag queries also need the applicable
+list permissions. Use a platform-managed namespace with `create_namespace: false`
+when the service account already lives there. The deployment identity only
+manages workload Kubernetes resources; ESO resolves the secret values in the
+cluster. This module neither creates the identity nor puts vault secret
+values in Terraform plans or state. See the
 [ESO Azure Key Vault provider](https://external-secrets.io/latest/provider/azure-key-vault/).
