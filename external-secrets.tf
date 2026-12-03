@@ -9,8 +9,15 @@
 
 
 locals {
-  external   = var.settings.secrets.external_secrets
-  store_name = local.external.azure_key_vault == null ? local.external.store_name : "${var.release_name}-external-secret-store"
+  external     = var.settings.secrets.external_secrets
+  azure_vault  = local.external.azure_key_vault
+  create_store = coalesce(local.external.create_store, local.azure_vault != null)
+  store_name   = local.create_store ? coalesce(local.external.store_name, "${var.release_name}-external-secret-store") : local.external.store_name
+  # A public-cloud vault name is globally unique. ESO uses the normal vault
+  # endpoint (including with Private Link); Terraform never reads its secrets.
+  vault_url = local.azure_vault == null ? null : (
+    local.azure_vault.vault_name == null ? local.azure_vault.vault_url : "https://${lower(local.azure_vault.vault_name)}.vault.azure.net"
+  )
   external_consumers = merge(
     local.external_env ? { env = local.external_env_secret_name } : {},
     local.external_files ? { files = local.template_secret_name } : {}
@@ -37,7 +44,7 @@ locals {
 }
 
 resource "kubernetes_manifest" "external_secret_store" {
-  count      = local.external.enabled && local.external.azure_key_vault != null ? 1 : 0
+  count      = local.external.enabled && local.create_store && local.azure_vault != null ? 1 : 0
   depends_on = [kubernetes_namespace_v1.release]
 
   manifest = {
@@ -51,9 +58,9 @@ resource "kubernetes_manifest" "external_secret_store" {
       provider = {
         azurekv = {
           authType = "WorkloadIdentity"
-          vaultUrl = local.external.azure_key_vault.vault_url
+          vaultUrl = local.vault_url
           serviceAccountRef = {
-            name = local.external.azure_key_vault.service_account_name
+            name = local.azure_vault.service_account_name
           }
         }
       }

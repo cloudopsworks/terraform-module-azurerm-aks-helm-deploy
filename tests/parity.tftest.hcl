@@ -102,6 +102,7 @@ run "external_secret_templates_and_namespace_metadata" {
       can(regex(kubernetes_manifest.external_secret["env"].manifest.spec.dataFrom[1].find.name.regexp, "apps/dev.v1/config")) &&
       !can(regex(kubernetes_manifest.external_secret["env"].manifest.spec.dataFrom[1].find.name.regexp, "apps/devXv1/config")) &&
       kubernetes_manifest.external_secret["env"].manifest.spec.secretStoreRef.kind == "ClusterSecretStore" &&
+      length(kubernetes_manifest.external_secret_store) == 0 &&
       kubernetes_manifest.external_secret["files"].manifest.spec.target.template.data["app.conf"] == file("tests/fixtures/parity/templates/app.conf") &&
       length(kubernetes_secret_v1.files) == 0
     )
@@ -164,6 +165,7 @@ run "workload_owned_azure_key_vault_store" {
   assert {
     condition = (
       kubernetes_manifest.external_secret_store[0].manifest.spec.provider.azurekv.authType == "WorkloadIdentity" &&
+      kubernetes_manifest.external_secret_store[0].manifest.spec.provider.azurekv.vaultUrl == "https://app.vault.azure.net" &&
       kubernetes_manifest.external_secret_store[0].manifest.spec.provider.azurekv.serviceAccountRef.name == "app-vault" &&
       kubernetes_manifest.external_secret["env"].manifest.spec.secretStoreRef.name == "parity-app-external-secret-store" &&
       kubernetes_manifest.external_secret["env"].manifest.spec.refreshPolicy == "OnChange" &&
@@ -171,6 +173,160 @@ run "workload_owned_azure_key_vault_store" {
     )
     error_message = "The AKS workload store must use a platform-provisioned service account and produce OnChange references."
   }
+}
+
+
+run "create_key_vault_store_using_names" {
+  command = plan
+  variables {
+    settings = {
+      cluster_name = "test-cluster"
+      namespace    = "shared"
+      chart        = abspath("tests/fixtures/parity")
+      secrets = {
+        external_secrets = {
+          enabled         = true
+          create_store    = true
+          store_name      = "orders-vault-store"
+          data            = [{ secret_key = "password", remote_key = "orders-password" }]
+          azure_key_vault = { vault_name = "Orders-Dev-KV", service_account_name = "orders-vault" }
+        }
+      }
+    }
+  }
+  assert {
+    condition = (
+      kubernetes_manifest.external_secret_store[0].manifest.kind == "SecretStore" &&
+      kubernetes_manifest.external_secret_store[0].manifest.metadata.namespace == "shared" &&
+      kubernetes_manifest.external_secret_store[0].manifest.spec.provider.azurekv.authType == "WorkloadIdentity" &&
+      kubernetes_manifest.external_secret_store[0].manifest.spec.provider.azurekv.vaultUrl == "https://orders-dev-kv.vault.azure.net" &&
+      kubernetes_manifest.external_secret_store[0].manifest.spec.provider.azurekv.serviceAccountRef.name == "orders-vault" &&
+      kubernetes_manifest.external_secret["env"].manifest.spec.secretStoreRef.name == "orders-vault-store" &&
+      kubernetes_manifest.external_secret["env"].manifest.spec.data[0].remoteRef.key == "orders-password" &&
+      length(kubernetes_secret_v1.files) == 0 &&
+      length(kubernetes_namespace_v1.release) == 0
+    )
+    error_message = "The named vault should use a namespaced federated store and the application should consume secret references, not secret values."
+  }
+}
+
+
+run "reject_key_vault_name_and_url_together" {
+  command = plan
+  variables {
+    settings = {
+      cluster_name = "test-cluster"
+      namespace    = "shared"
+      chart        = abspath("tests/fixtures/parity")
+      secrets = {
+        external_secrets = {
+          enabled         = true
+          data            = [{ secret_key = "password", remote_key = "orders-password" }]
+          azure_key_vault = { vault_name = "orders-dev-kv", vault_url = "https://other-vault.vault.azure.net", service_account_name = "orders-vault" }
+        }
+      }
+    }
+  }
+  expect_failures = [var.settings]
+}
+
+run "reject_invalid_vault_name" {
+  command = plan
+  variables {
+    settings = {
+      cluster_name = "test-cluster"
+      namespace    = "shared"
+      chart        = abspath("tests/fixtures/parity")
+      secrets = {
+        external_secrets = {
+          enabled         = true
+          data            = [{ secret_key = "password", remote_key = "orders-password" }]
+          azure_key_vault = { vault_name = "orders--dev", service_account_name = "orders-vault" }
+        }
+      }
+    }
+  }
+  expect_failures = [var.settings]
+}
+
+run "reject_no_vault_reference" {
+  command = plan
+  variables {
+    settings = {
+      cluster_name = "test-cluster"
+      namespace    = "shared"
+      chart        = abspath("tests/fixtures/parity")
+      secrets = {
+        external_secrets = {
+          enabled         = true
+          data            = [{ secret_key = "password", remote_key = "orders-password" }]
+          azure_key_vault = { service_account_name = "orders-vault" }
+        }
+      }
+    }
+  }
+  expect_failures = [var.settings]
+}
+
+run "reject_missing_vault_settings_when_creating_store" {
+  command = plan
+  variables {
+    settings = {
+      cluster_name = "test-cluster"
+      namespace    = "shared"
+      chart        = abspath("tests/fixtures/parity")
+      secrets = {
+        external_secrets = {
+          enabled      = true
+          data         = [{ secret_key = "password", remote_key = "orders-password" }]
+          create_store = true
+        }
+      }
+    }
+  }
+  expect_failures = [var.settings]
+}
+
+run "reject_managed_cluster_secret_store" {
+  command = plan
+  variables {
+    settings = {
+      cluster_name = "test-cluster"
+      namespace    = "shared"
+      chart        = abspath("tests/fixtures/parity")
+      secrets = {
+        external_secrets = {
+          enabled         = true
+          data            = [{ secret_key = "password", remote_key = "orders-password" }]
+          create_store    = true
+          store_kind      = "ClusterSecretStore"
+          azure_key_vault = { vault_name = "orders-dev-kv", service_account_name = "orders-vault" }
+        }
+      }
+    }
+  }
+  expect_failures = [var.settings]
+}
+
+run "reject_key_vault_settings_for_existing_store" {
+  command = plan
+  variables {
+    settings = {
+      cluster_name = "test-cluster"
+      namespace    = "shared"
+      chart        = abspath("tests/fixtures/parity")
+      secrets = {
+        external_secrets = {
+          enabled         = true
+          data            = [{ secret_key = "password", remote_key = "orders-password" }]
+          create_store    = false
+          store_name      = "existing-store"
+          azure_key_vault = { vault_name = "orders-dev-kv", service_account_name = "orders-vault" }
+        }
+      }
+    }
+  }
+  expect_failures = [var.settings]
 }
 
 run "default_leaves_file_secret_disabled" {

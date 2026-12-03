@@ -62,6 +62,7 @@ variable "settings" {
       secrets_path_filter  = optional(list(string), [])
       external_secrets = optional(object({
         enabled          = optional(bool, false)
+        create_store     = optional(bool)
         store_name       = optional(string)
         store_kind       = optional(string, "SecretStore")
         inject_env       = optional(bool, true)
@@ -77,7 +78,8 @@ variable "settings" {
           tags        = optional(map(string), {})
         })), [])
         azure_key_vault = optional(object({
-          vault_url            = string
+          vault_name           = optional(string)
+          vault_url            = optional(string)
           service_account_name = string
         }))
       }), {})
@@ -146,16 +148,45 @@ variable "settings" {
         (var.settings.secrets.external_secrets.inject_env ||
         (var.settings.secret_files.enabled && var.settings.secret_files.existing_secret_name == null)) &&
         (length(var.settings.secrets.external_secrets.data) + length(var.settings.secrets.external_secrets.find) + length(var.settings.secrets.secrets_path_filter) > 0) &&
-        (!var.settings.secrets.external_secrets.inject_env || var.settings.secrets.existing_secret_name == null) &&
-        (var.settings.secrets.external_secrets.azure_key_vault == null ? try(length(trimspace(var.settings.secrets.external_secrets.store_name)) > 0, false) : (
-          var.settings.secrets.external_secrets.store_name == null &&
-          var.settings.secrets.external_secrets.store_kind == "SecretStore" &&
-          can(regex("^https://[A-Za-z0-9-]+[.]vault[.]azure[.]net/?$", var.settings.secrets.external_secrets.azure_key_vault.vault_url)) &&
-          try(trimspace(var.settings.secrets.external_secrets.azure_key_vault.service_account_name) != "", false)
-        ))
+        (!var.settings.secrets.external_secrets.inject_env || var.settings.secrets.existing_secret_name == null)
       ) : length(var.settings.secrets.secrets_path_filter) == 0
     )
-    error_message = "External secrets need a store, at least one remote key or find query, and an environment or file consumer. Do not also configure an existing environment Secret for ESO environment injection."
+    error_message = "External secrets need at least one remote key or find query and an environment or file consumer. Do not also configure an existing environment Secret for ESO environment injection."
+  }
+
+  validation {
+    condition = !var.settings.secrets.external_secrets.enabled || (
+      coalesce(var.settings.secrets.external_secrets.create_store, var.settings.secrets.external_secrets.azure_key_vault != null) ? (
+        var.settings.secrets.external_secrets.azure_key_vault != null &&
+        var.settings.secrets.external_secrets.store_kind == "SecretStore" &&
+        (var.settings.secrets.external_secrets.store_name == null || try(trimspace(var.settings.secrets.external_secrets.store_name) != "", false))
+        ) : (
+        var.settings.secrets.external_secrets.azure_key_vault == null &&
+        try(trimspace(var.settings.secrets.external_secrets.store_name) != "", false)
+      )
+    )
+    error_message = "To create a namespaced SecretStore provide azure_key_vault and omit store_name to use the release default; to reuse a store, supply its name without azure_key_vault."
+  }
+
+  validation {
+    condition = (
+      !var.settings.secrets.external_secrets.enabled ||
+      var.settings.secrets.external_secrets.azure_key_vault == null ||
+      try(
+        trimspace(var.settings.secrets.external_secrets.azure_key_vault.service_account_name) != "" && (
+          var.settings.secrets.external_secrets.azure_key_vault.vault_name != null ? (
+            var.settings.secrets.external_secrets.azure_key_vault.vault_url == null &&
+            can(regex("^[A-Za-z][A-Za-z0-9-]{1,22}[A-Za-z0-9]$", var.settings.secrets.external_secrets.azure_key_vault.vault_name)) &&
+            !strcontains(var.settings.secrets.external_secrets.azure_key_vault.vault_name, "--")
+            ) : can(regex(
+              "^https://[A-Za-z0-9-]+[.]vault[.]azure[.]net/?$",
+              var.settings.secrets.external_secrets.azure_key_vault.vault_url
+          ))
+        ),
+        false
+      )
+    )
+    error_message = "Azure Key Vault needs an existing service_account_name and exactly one of vault_name (preferred) or an HTTPS public Azure Key Vault vault_url."
   }
 }
 
