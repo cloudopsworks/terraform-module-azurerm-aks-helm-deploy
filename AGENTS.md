@@ -14,6 +14,7 @@ This document provides instructions for AI Agents working with the implementatio
  - Azure
  - MongoDB Atlas
  - Github
+ - DigitalOcean
 - **Not a template when:** under the following conditions, the repository is not a template 
   - The repository contains a `versions.tf` file at the root level, indicating that it has been initialized for a specific provider.
   - The repository has a `.cloudopsworks/.provider` file indicating the current provider in use.
@@ -35,10 +36,12 @@ This document provides instructions for AI Agents working with the implementatio
   - For Azure: `tronador project init azurerm --allow-network`
   - For MongoDB Atlas: `tronador project init mongodb --allow-network`
   - For Github: `tronador project init github --allow-network`
+  - For DigitalOcean: `tronador project init digitalocean --allow-network` (requires a Tronador CLI release with the DigitalOcean selector)
   - The initialization process for each cloud will copy its boilerplate files to the root module.
   - If a `versions.tf` file exists (e.g., from `.cloudopsworks/boilerplate/aws`, `gcp`, `azurerm`, or any other supported provider), the module is already initialized and under development.
   - You can check the current provider in `.cloudopsworks/.provider`.
   - You can modify `versions.tf` to include additional providers to help with the resolution of your task.
+  - DigitalOcean scaffolds declare `digitalocean/digitalocean`, take an explicit `digitalocean_region` slug (for example, `nyc3`) for naming, and use the shared `org`, `spoke_def`, and tag inputs. `local.all_tags` is a map of metadata, not a list of DigitalOcean tag names; convert it only in implementations that need provider-specific tags. Configure credentials and the backend in the calling Terraform/OpenTofu or Terragrunt root, not in the reusable module.
 - **Avoid creating spurious configuration files**:
     - Do not create any configuration files that are not required for the task at hand.
     - Only create files that are necessary for the specific functionality being implemented.
@@ -520,9 +523,11 @@ Key rules:
     `variables-*.tf` does not match the template-owned `variables.tf`.
     ```sh
     # 1. Uncommenting every configuration line in each block before a variable must give valid YAML
-    #    (documentation, continuation and separator lines are dropped)
-    awk '/^#/ { buf = buf $0 "\n"; next } /^variable / { printf "%s---\n", buf } { buf = "" }' variables-*.tf \
-      | sed -E -e 's/^# ( *([A-Za-z0-9_][A-Za-z0-9_.-]*:( |$)|- ))/\1/' -e '/^#/d' | yq ea '.' >/dev/null
+    #    (skip the 8-line copyright header in each file and drop documentation and separators)
+    tf_yaml() { awk 'FNR == 1 { buf = "" } FNR <= 8 { next } /^#/ { buf = buf $0 "\n"; next }
+      /^variable / { printf "%s---\n", buf } { buf = "" }' variables-*.tf \
+      | sed -E -e 's/^# ( *([A-Za-z0-9_][A-Za-z0-9_.-]*:( |$)|- ))/\1/' -e '/^#/d'; }
+    tf_yaml | yq ea '.' >/dev/null
     # 2. No indented comments, and comments start with "# " or "## " or are a lone "#"; this must print nothing
     grep -nE '^[[:space:]]+#|^(#[^ #]|##[^ ])' variables-*.tf
     # 3. Documentation paragraphs follow the Comment format rules at column 0
@@ -540,9 +545,8 @@ Key rules:
       !/^#/ { if (doc) print FILENAME":"FNR": documentation not closed with a lone \"#\""; doc = 0 }
       { prev = $0 }' variables-*.tf
     # 4. The .tf blocks and .boilerplate/inputs.yaml must describe the same key paths; this must print nothing
-    tf_keys() { awk '/^#/ { buf = buf $0 "\n"; next } /^variable / { printf "%s---\n", buf } { buf = "" }' variables-*.tf \
-      | sed -E -e 's/^# ( *([A-Za-z0-9_][A-Za-z0-9_.-]*:( |$)|- ))/\1/' -e '/^#/d' \
-      | yq ea '. as $d ireduce ({}; . * $d)' -o=props | sed -E 's/ = .*//' | grep -vE '^(#|$)' | sort; }
+    tf_keys() { tf_yaml | yq ea '. as $d ireduce ({}; . * $d)' -o=props \
+      | sed -E 's/ = .*//' | grep -vE '^(#|$)' | sort; }
     yaml_keys() { sed -E -e 's/^([[:space:]]*)# ([a-z0-9_][A-Za-z0-9_.-]*:( |$)|- )/\1\2/' \
       -e '/^[[:space:]]*#/d' .boilerplate/inputs.yaml | yq -o=props | sed -E 's/ = .*//' | grep -vE '^(#|$)' | sort; }
     diff <(tf_keys) <(yaml_keys)

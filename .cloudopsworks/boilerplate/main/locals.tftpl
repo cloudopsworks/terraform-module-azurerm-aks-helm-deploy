@@ -19,3 +19,6 @@
 {{- if eq .provider "hoop" }}
 {{ template "hoop_locals" . }}
 {{- end }}
+{{- if eq .provider "digitalocean" }}
+{{ template "digitalocean_locals" . }}
+{{- end -}}

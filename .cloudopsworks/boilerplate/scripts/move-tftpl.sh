@@ -1,3 +1,7 @@
 #!/bin/bash
 
-find . -depth 1 -name "*.tftpl" | sed -e "s/\\.tftpl$//g" | xargs -I {} mv {}.tftpl {}.tf
+shopt -s nullglob dotglob
+for template in ./*.tftpl; do
+  [ -f "$template" ] || continue
+  mv "$template" "${template%.tftpl}.tf" || exit
+done
