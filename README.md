@@ -105,7 +105,7 @@ Please use the [issue tracker](https://github.com/cloudopsworks/terraform-module
 
 ## Copyrights
 
-Copyright © 2026-2026 [Cloud Ops Works LLC](https://cloudopsworks.co)
+Copyright © 2026-2027 [Cloud Ops Works LLC](https://cloudopsworks.co)
 
 
 
